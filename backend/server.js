@@ -1,0 +1,47 @@
+require("dotenv").config();
+
+const categoryRoutes = require("./routes/categoryRoutes");
+const productRoutes = require("./routes/productRoutes");
+const authRoutes = require("./routes/authRoutes");
+const uploadRoutes = require("./routes/uploadRoutes");
+const productImageRoutes = require("./routes/productImageRoutes");
+const productVariationRoutes = require("./routes/productVariationRoutes");
+const express = require("express");
+const cors = require("cors");
+const app = express();
+
+app.use(cors());
+app.use(express.json());
+
+app.use("/api/categories", categoryRoutes);
+app.use("/api/products", productRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/uploads", uploadRoutes);
+app.use("/api/product-images", productImageRoutes);
+app.use("/api/product-variations", productVariationRoutes);
+
+app.get("/", (_req, res) => {
+    res.json({
+        message: "Hair Business API is running"
+    });
+});
+
+app.use((error, _req, res, _next) => {
+    if (error instanceof SyntaxError && error.status === 400 && "body" in error) {
+        return res.status(400).json({ success: false, message: "Invalid JSON request body" });
+    }
+    if (error.code === "LIMIT_FILE_SIZE") {
+        return res.status(413).json({ success: false, message: "File exceeds the 50 MB upload limit" });
+    }
+    if (error.message === "Unsupported file type") {
+        return res.status(400).json({ success: false, message: error.message });
+    }
+    console.error("Request failed:", error.message);
+    return res.status(500).json({ success: false, message: "Request failed" });
+});
+
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+});
