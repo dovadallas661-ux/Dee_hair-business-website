@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import api from '../services/api'
 import './chatting.css'
 
-type Conversation = { id: number; customer_name: string; customer_email: string; customer_phone: string | null; status: string; created_at: string; last_message_at: string; latest_message: string; unread_count: number }
+type Conversation = { id: number; customer_name: string; customer_email: string; customer_phone: string | null; status: string; ai_mode?: string; created_at: string; last_message_at: string; latest_message: string; unread_count: number }
 type Message = { id: number; sender: 'customer' | 'admin'; body: string; read_at: string | null; created_at: string }
 type Thread = { conversation: Conversation; messages: Message[] }
 const showTime = (value?: string) => value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : ''
@@ -79,7 +79,7 @@ export default function Chatting() {
         {!activeId && <div className="admin-chat-placeholder"><strong>Choose a conversation</strong><span>New customer messages will appear in the list.</span></div>}
         {activeId && !thread && <p className="muted">Loading conversation…</p>}
         {thread && <>
-          <header className="admin-chat-person"><div><h2>{thread.conversation.customer_name}</h2><p>{thread.conversation.customer_email}{thread.conversation.customer_phone ? ` · ${thread.conversation.customer_phone}` : ''}</p></div><span>{thread.conversation.status}</span></header>
+          <header className="admin-chat-person"><div><h2>{thread.conversation.customer_name}</h2><p>{thread.conversation.customer_email}{thread.conversation.customer_phone ? ` · ${thread.conversation.customer_phone}` : ''}</p></div><div className="admin-chat-mode"><span>{thread.conversation.status}</span>{thread.conversation.ai_mode === 'human' ? <button className="secondary" onClick={async()=>{await api.patch(`/api/messages/admin/conversations/${activeId}/mode`,{mode:'ai'});await loadThread(activeId)}}>Return to AI</button> : <button className="secondary" onClick={async()=>{await api.patch(`/api/messages/admin/conversations/${activeId}/mode`,{mode:'human'});await loadThread(activeId)}}>Take over</button>}</div></header>
           <div className="admin-chat-messages" aria-live="polite">
             {thread.messages.map((message) => <article key={message.id} className={`admin-chat-message ${message.sender === 'admin' ? 'from-admin' : 'from-customer'}`}>
               <p>{message.body}</p><small>{message.sender === 'admin' ? 'You' : thread.conversation.customer_name} · {showTime(message.created_at)}{message.sender === 'admin' ? ` · ${message.read_at ? 'Read by customer' : 'Sent'}` : ''}</small>

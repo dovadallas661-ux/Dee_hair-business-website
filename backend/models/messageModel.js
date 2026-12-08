@@ -1,6 +1,16 @@
 const pool = require("../config/database");
 
 const Message = {
+    async setAIMode(id, mode) {
+        await pool.execute(
+            "UPDATE customer_conversations SET ai_mode = ?, ai_handled_at = ? WHERE id = ?",
+            [mode, mode === "ai" ? null : new Date(), id]
+        );
+    },
+    async getAIMode(id) {
+        const [rows] = await pool.execute("SELECT ai_mode FROM customer_conversations WHERE id = ?", [id]);
+        return rows[0]?.ai_mode || null;
+    },
     async createConversation({ name, email, phone, tokenHash, body }) {
         const connection = await pool.getConnection();
         try {
@@ -12,6 +22,10 @@ const Message = {
             const [message] = await connection.execute(
                 "INSERT INTO customer_messages (conversation_id, sender, body) VALUES (?, 'customer', ?)",
                 [conversation.insertId, body]
+            );
+            await connection.execute(
+                "INSERT INTO admin_notifications (type, title, body, link, entity_id) VALUES ('message', 'New customer message', ?, '/admin', ?)",
+                [`A message was received from ${name}`, conversation.insertId]
             );
             await connection.commit();
             return { conversationId: conversation.insertId, messageId: message.insertId };
@@ -33,7 +47,7 @@ const Message = {
 
     async listForAdmin() {
         const [rows] = await pool.execute(
-            `SELECT c.id, c.customer_name, c.customer_email, c.customer_phone, c.status, c.created_at, c.last_message_at,
+            `SELECT c.id, c.customer_name, c.customer_email, c.customer_phone, c.status, c.ai_mode, c.ai_handled_at, c.created_at, c.last_message_at,
                 (SELECT m.body FROM customer_messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS latest_message,
                 (SELECT COUNT(*) FROM customer_messages m WHERE m.conversation_id = c.id AND m.sender = 'customer' AND m.read_at IS NULL) AS unread_count
              FROM customer_conversations c ORDER BY c.last_message_at DESC, c.id DESC`
@@ -43,7 +57,7 @@ const Message = {
 
     async getForAdmin(id) {
         const [rows] = await pool.execute(
-            "SELECT id, customer_name, customer_email, customer_phone, status, created_at FROM customer_conversations WHERE id = ?",
+            "SELECT id, customer_name, customer_email, customer_phone, status, ai_mode, ai_handled_at, created_at FROM customer_conversations WHERE id = ?",
             [id]
         );
         return rows[0] || null;

@@ -8,6 +8,7 @@ import { isStoreFlag, useStorefront } from "./StorefrontContext";
 import { StoreEmptyState } from "./PageSkeletons";
 import CustomerChat from "./CustomerChat";
 import { businessContact, whatsappUrl } from "./businessContact";
+import { publicApi } from "../services/api";
 
 const PAGE_SIZE = 12;
 const normalize = (text) => String(text || "").toLowerCase();
@@ -140,11 +141,7 @@ function ShopLooksSection({ products }) {
 }
 
 function TestimonialsSection() {
-  const [name, setName] = useState("");
-  const [text, setText] = useState("");
-  return <section className="testimonials content-width" aria-labelledby="testimonials-title"><span className="store-eyebrow">THE DEE HAIRLAB EXPERIENCE</span><h2 id="testimonials-title">Customer Testimonials</h2><div className="testimonial-frame"><span className="testimonial-ornament">“</span><p>Genuine customer stories will appear here after they have been reviewed.</p><span className="testimonial-line" /></div>
-    <form className="testimonial-form" onSubmit={(event) => event.preventDefault()}><h3>Share your experience</h3><label>Your name<input value={name} onChange={(event) => setName(event.target.value)} required /></label><label>Your testimonial<textarea value={text} onChange={(event) => setText(event.target.value)} required /></label><p className="form-unavailable">Testimonial submission is unavailable until a review and approval service is connected. Nothing is sent or published.</p><button type="submit" disabled>Submit testimonial</button></form>
-  </section>;
+  return <section className="testimonials content-width" aria-labelledby="testimonials-title"><span className="store-eyebrow">THE DEE HAIRLAB EXPERIENCE</span><h2 id="testimonials-title">Customer Reviews</h2><div className="testimonial-frame"><span className="testimonial-ornament">“</span><p>Approved product reviews are shown on their individual product pages.</p><span className="testimonial-line" /></div><Link className="outline-link" to="/shop">Explore products and submit a review</Link></section>;
 }
 
 export function ProductPage() {
@@ -155,6 +152,26 @@ export function ProductPage() {
   const [optionAdjustment, setOptionAdjustment] = useState(0);
   const [selectedOptionIds, setSelectedOptionIds] = useState([]);
   const [canAddOptions, setCanAddOptions] = useState(false);
+  const [reviewForm, setReviewForm] = useState({ reviewer_name: "", reviewer_email: "", rating: "5", content: "", order_number: "" });
+  const [reviews, setReviews] = useState([]);
+  const [reviewMessage, setReviewMessage] = useState("");
+  useEffect(() => {
+    if (!product?.id) return;
+    let live = true;
+    publicApi.get(`/api/reviews/product/${product.id}`).then((response) => { if (live) setReviews(response.data?.data || []); }).catch(() => { });
+    return () => { live = false; };
+  }, [product?.id]);
+  const submitReview = async (event) => {
+    event.preventDefault();
+    setReviewMessage("");
+    try {
+      const response = await publicApi.post("/api/reviews", { product_id: product.id, ...reviewForm, rating: Number(reviewForm.rating) });
+      setReviewMessage(response.data.message);
+      setReviewForm({ reviewer_name: "", reviewer_email: "", rating: "5", content: "", order_number: "" });
+    } catch (requestError) {
+      setReviewMessage(requestError.response?.data?.message || "Review could not be submitted.");
+    }
+  };
   const images = (product?.media || []).filter((item) => item.media_type === "image" && item.media_url);
   if (loading) return <main className="content-width detail-loading"><StoreEmptyState title="Loading product" detail="Fetching the current catalog record." /></main>;
   if (error || !product) return <main className="content-width detail-loading"><StoreEmptyState title="Product not found" detail="This product may no longer be available." /><Link className="outline-link" to="/shop">Browse the collection</Link></main>;
@@ -176,6 +193,7 @@ export function ProductPage() {
       <p className="delivery-note">Delivery and payment information will be provided by Dee HairLab.</p>
     </div>
     <div className="detail-description-block"><h2>Product details</h2><p>{product.description || "No additional product details are available."}</p><h3>Available specifications</h3><p>Only catalog fields are shown. Length, texture, and colour are not currently recorded as structured product details.</p></div>
+    <section className="product-reviews"><div className="section-heading"><div><span className="store-eyebrow">CUSTOMER REVIEWS</span><h2>Approved reviews</h2></div></div>{reviews.length ? reviews.map((review) => <article key={review.id}><strong>{review.reviewer_name}</strong>{review.is_verified_purchase === 1 && <span> · Verified purchase</span>}<p>{review.rating}/5 · {review.content}</p></article>) : <p className="collection-description">No approved reviews are available yet.</p>}<form className="review-form" onSubmit={submitReview}><h3>Submit a review</h3><label>Name<input value={reviewForm.reviewer_name} onChange={(event) => setReviewForm({ ...reviewForm, reviewer_name: event.target.value })} required /></label><label>Email<input type="email" value={reviewForm.reviewer_email} onChange={(event) => setReviewForm({ ...reviewForm, reviewer_email: event.target.value })} required /></label><label>Rating<select value={reviewForm.rating} onChange={(event) => setReviewForm({ ...reviewForm, rating: event.target.value })}>{[5,4,3,2,1].map((rating) => <option key={rating} value={rating}>{rating} / 5</option>)}</select></label><label>Review<textarea maxLength={3000} value={reviewForm.content} onChange={(event) => setReviewForm({ ...reviewForm, content: event.target.value })} required /></label><label>Order reference (optional)<input value={reviewForm.order_number} onChange={(event) => setReviewForm({ ...reviewForm, order_number: event.target.value })} placeholder="Use only if you purchased this product" /></label>{reviewMessage && <p role="status">{reviewMessage}</p>}<button className="outline-link" type="submit">Submit for approval</button></form></section>
     <section className="related-products"><div className="section-heading"><div><span className="store-eyebrow">MORE TO EXPLORE</span><h2>Related products</h2></div></div><ProductCollection products={products.filter((item) => item.id !== product.id && item.category_id && item.category_id === product.category_id)} title="Related products" /></section>
   </main>;
 }
@@ -204,6 +222,81 @@ export function ComparePage() {
   return <main className="content-width utility-page"><div className="section-heading"><div><span className="store-eyebrow">SIDE-BY-SIDE</span><h1>Compare products</h1></div></div>
     {!items.length ? <StoreEmptyState title="No products to compare" detail="Add products from a product card. You can compare up to three at a time." /> : <div className="compare-scroll"><table className="compare-table"><thead><tr><th scope="col">Details</th>{items.map((item) => <th key={item.id} scope="col"><span>{item.name}</span><button onClick={() => toggleCompare(item.id)} aria-label={`Remove ${item.name} from comparison`}><X size={15} /></button></th>)}</tr></thead><tbody>{rows.map(([label, render]) => <tr key={label}><th scope="row">{label}</th>{items.map((item) => <td key={item.id}>{render(item)}</td>)}</tr>)}</tbody></table></div>}
   </main>;
+}
+
+export function TrackOrderPage() {
+  const [form, setForm] = useState({ order_reference: "", email: "", phone: "" });
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const submit = async (event) => {
+    event.preventDefault();
+    setLoading(true); setError(""); setResult(null);
+    try {
+      const response = await publicApi.post("/api/orders/track", form);
+      setResult(response.data.data);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "The order could not be retrieved.");
+    } finally { setLoading(false); }
+  };
+  return <main className="content-width utility-page track-page">
+    <div className="section-heading"><div><span className="store-eyebrow">GUEST ORDER TRACKING</span><h1>Track your order</h1></div></div>
+    <form className="track-form" onSubmit={submit}>
+      <label>Order reference<input value={form.order_reference} onChange={(event) => setForm({ ...form, order_reference: event.target.value })} placeholder="DHL-..." required /></label>
+      <label>Email address<input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
+      <label>Phone number<input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label>
+      <p className="collection-description">Provide the email or phone number used at checkout.</p>
+      {error && <p className="checkout-error" role="alert">{error}</p>}
+      <button className="primary-link" type="submit" disabled={loading}>{loading ? "Checking…" : "Track order"}</button>
+    </form>
+    {result && <section className="track-result">
+      <h2>{result.order.order_number}</h2>
+      <p><strong>Order date:</strong> {new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short" }).format(new Date(result.order.created_at))}</p>
+      <p><strong>Payment:</strong> {result.order.payment_verification}</p>
+      <p><strong>Order status:</strong> {result.order.status}</p>
+      <p><strong>Delivery:</strong> {result.order.delivery_address}, {result.order.delivery_state}</p>
+      <p><strong>Total:</strong> {formatPrice(result.order.total)} (delivery {formatPrice(result.order.delivery_fee)})</p>
+      <h3>Items</h3>
+      {result.items.map((item, index) => <article key={index}><strong>{item.product_name}</strong><span>Quantity: {item.quantity}</span><span>{formatPrice(item.line_total)}</span></article>)}
+      <h3>Status history</h3>
+      {result.history.map((item, index) => <p key={index}>{item.status} · {item.payment_verification} · {new Date(item.created_at).toLocaleString()}</p>)}
+    </section>}
+  </main>;
+}
+
+const policies = {
+  delivery: { title: "Delivery Policy", paragraphs: [
+    "Dee HairLab delivers across Nigeria.",
+    "Customers pay the configured delivery fee for their delivery state.",
+    "The expected delivery period is 5–7 days, with a maximum of one week.",
+    "Special orders are discussed with customer service because requirements may differ.",
+  ] },
+  payment: { title: "Payment Policy", paragraphs: [
+    "Bank transfer is the only accepted payment method.",
+    "Full upfront payment is required. Part-payment is not accepted.",
+    "Submitting an order does not confirm payment. Customers provide transfer evidence for administrator review.",
+    "Dee HairLab manually verifies payment before confirming the order.",
+  ] },
+  returns: { title: "Returns, Refunds and Exchanges Policy", paragraphs: [
+    "No returns, exchanges or refunds are offered unless an applicable owner-approved exception is confirmed in writing.",
+    "Special orders must be discussed through customer service before purchase.",
+  ] },
+  privacy: { title: "Privacy Policy", paragraphs: [
+    "Dee HairLab processes customer name, contact, delivery and order details to fulfil orders and provide customer support.",
+    "Payment evidence and conversation records are protected and accessible only to authorised staff.",
+    "Guest tracking is verified with the order reference and associated email or phone details.",
+  ] },
+  terms: { title: "Terms and Conditions", paragraphs: [
+    "Product availability, delivery pricing and order status are determined by verified business records.",
+    "Bank transfer payment is required in full before an order is marked verified.",
+    "Policies marked as special arrangements require direct confirmation from Dee HairLab.",
+  ] },
+};
+
+export function PolicyPage({ policy }) {
+  const item = policies[policy];
+  if (!item) return <main className="content-width utility-page"><h1>Policy not found</h1></main>;
+  return <main className="content-width utility-page policy-page"><span className="store-eyebrow">DEE HAIRLAB POLICY</span><h1>{item.title}</h1>{item.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}</main>;
 }
 
 export function AboutPage() {

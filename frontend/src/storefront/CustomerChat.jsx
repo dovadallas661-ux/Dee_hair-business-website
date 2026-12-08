@@ -53,8 +53,9 @@ export default function CustomerChat({ initialMessage = "" }) {
         const next = { id: String(response.data.data.id), token: response.data.data.token };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
         setSession(next); setDraft("");
+        await publicApi.post(`/api/messages/conversations/${next.id}/ai`, { message }, { headers: { "X-Conversation-Token": next.token } });
       } else {
-        await publicApi.post(`/api/messages/conversations/${session.id}/messages`, { message }, { headers: { "X-Conversation-Token": session.token } });
+        await publicApi.post(`/api/messages/conversations/${session.id}/ai`, { message }, { headers: { "X-Conversation-Token": session.token } });
         setDraft(""); await loadConversation();
       }
     } catch (requestError) {

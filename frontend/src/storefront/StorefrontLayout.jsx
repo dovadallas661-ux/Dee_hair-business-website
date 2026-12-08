@@ -37,9 +37,9 @@ function StoreFooter() {
   return <footer className="store-footer">
     <div className="footer-main content-width">
       <div className="footer-brand"><img className="footer-logo-space" src={businessContact.logo} alt="Dee HairLab" /><p>Questions about the collection? We’re here to help.</p></div>
-      <div className="footer-column"><h2>Customer care</h2><Link to="/contact">Contact information</Link><Link to="/contact">Delivery policy</Link><Link to="/contact">Payment policy</Link><Link to="/contact">Returns &amp; refunds</Link>{businessContact.email && <a href={`mailto:${businessContact.email}`}>{businessContact.email}</a>}{businessContact.phone && <a href={`tel:${businessContact.phone.replace(/\s/g, "")}`}>{businessContact.phone}</a>}</div>
-      <div className="footer-column"><h2>Dee HairLab</h2><Link to="/about">About us</Link><Link to="/contact">Contact</Link></div>
-      <div className="footer-column"><h2>Stay connected</h2><span>Social links have not been provided.</span></div>
+      <div className="footer-column"><h2>Customer care</h2><Link to="/contact">Contact information</Link><Link to="/track">Track an order</Link><Link to="/policies/delivery">Delivery policy</Link><Link to="/policies/payment">Payment policy</Link><Link to="/policies/returns">Returns &amp; refunds</Link>{businessContact.email && <a href={`mailto:${businessContact.email}`}>{businessContact.email}</a>}{businessContact.phone && <a href={`tel:${businessContact.phone.replace(/\s/g, "")}`}>{businessContact.phone}</a>}</div>
+      <div className="footer-column"><h2>Dee HairLab</h2><Link to="/about">About us</Link><Link to="/contact">Contact</Link><Link to="/policies/privacy">Privacy policy</Link><Link to="/policies/terms">Terms &amp; conditions</Link></div>
+      <div className="footer-column"><h2>Stay connected</h2>{businessContact.social.instagram && <a href={businessContact.social.instagram} target="_blank" rel="noreferrer">Instagram</a>} {businessContact.social.facebook && <a href={businessContact.social.facebook} target="_blank" rel="noreferrer">Facebook</a>} {businessContact.social.tiktok && <a href={businessContact.social.tiktok} target="_blank" rel="noreferrer">TikTok</a>} {!businessContact.social.instagram && !businessContact.social.facebook && !businessContact.social.tiktok && <span>Social links have not been provided.</span>}</div>
     </div>
     <div className="footer-bottom content-width"><span>© Dee HairLab</span><span>Customer information</span></div>
   </footer>;

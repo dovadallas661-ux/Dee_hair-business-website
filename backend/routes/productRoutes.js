@@ -1,11 +1,12 @@
 
 const express = require("express");
 const router = express.Router();
-
-const productController = require("../controllers/productController");
 const authenticate = require("../middleware/authMiddleware");
 
+const productController = require("../controllers/productController");
+
 router.get("/", productController.getAll);
+router.get("/admin/all", authenticate, productController.getAllAdmin);
 router.get("/:id", productController.getById);
 
 router.post("/", authenticate, productController.create);

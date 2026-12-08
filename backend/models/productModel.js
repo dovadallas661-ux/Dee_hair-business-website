@@ -3,6 +3,19 @@ const db = require("../config/database");
 const ProductImage = require("./productImageModel");
 
 const Product = {
+    async getAllForAdmin() {
+        const [rows] = await db.query(`
+            SELECT products.*, categories.name AS category_name
+            FROM products
+            LEFT JOIN categories ON products.category_id = categories.id
+            ORDER BY products.updated_at DESC, products.id DESC
+        `);
+        return Promise.all(rows.map(async (product) => ({
+            ...product,
+            media: await ProductImage.getByProductId(product.id),
+        })));
+    },
+
     async getAll() {
         const [rows] = await db.query(`
             SELECT

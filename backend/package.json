@@ -8,6 +8,7 @@
     "dev": "nodemon server.js",
     "migrate:customer-messaging": "node scripts/migrate-customer-messaging.js",
     "migrate:customer-orders": "node scripts/migrate-customer-orders.js",
+    "migrate:completion": "node scripts/migrate-completion-features.js",
     "test": "node --test tests/*.test.js"
   },
   "keywords": [],

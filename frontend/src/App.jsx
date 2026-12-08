@@ -3,7 +3,7 @@ import Admin from "./pages/Admin";
 import AdminLogin from "./pages/AdminLogin";
 import StorefrontLayout from "./storefront/StorefrontLayout";
 import { StorefrontProvider } from "./storefront/StorefrontContext";
-import { AboutPage, CategoryPage, ComparePage, ContactPage, HomePage, ProductPage, ShopPage, WishlistPage } from "./storefront/StorePages";
+import { AboutPage, CategoryPage, ComparePage, ContactPage, HomePage, PolicyPage, ProductPage, ShopPage, TrackOrderPage, WishlistPage } from "./storefront/StorePages";
 import CheckoutPage from "./storefront/CheckoutPage";
 
 function AdminGuard({ children }) {
@@ -28,6 +28,12 @@ export default function App() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/track" element={<TrackOrderPage />} />
+          <Route path="/policies/delivery" element={<PolicyPage policy="delivery" />} />
+          <Route path="/policies/payment" element={<PolicyPage policy="payment" />} />
+          <Route path="/policies/returns" element={<PolicyPage policy="returns" />} />
+          <Route path="/policies/privacy" element={<PolicyPage policy="privacy" />} />
+          <Route path="/policies/terms" element={<PolicyPage policy="terms" />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

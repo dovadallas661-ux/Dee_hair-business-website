@@ -53,9 +53,9 @@ test("checkout records an order without accepting a submitted price", async () =
             status: "pending_payment",
             payment_verification: "pending",
             subtotal: 25000,
-            delivery_fee: 0,
-            total: 25000,
-            delivery_fee_status: "to_be_confirmed",
+            delivery_fee: 2500,
+            total: 27500,
+            delivery_fee_status: "confirmed",
         };
     };
     try {
@@ -74,8 +74,31 @@ test("checkout records an order without accepting a submitted price", async () =
         assert.equal(received.items[0].quantity, 2);
         assert.equal("price" in received.items[0], false);
         assert.equal(res.body.data.payment_verification, "pending");
-        assert.equal(res.body.data.delivery_fee_status, "to_be_confirmed");
+        assert.equal(res.body.data.delivery_fee_status, "confirmed");
     } finally {
         Order.create = oldCreate;
+    }
+});
+
+test("tracking rejects predictable ID-only or missing verification requests", async () => {
+    const res = response();
+    await orderController.track({
+        ip: "127.0.0.1",
+        body: { order_reference: "DHL-20261208-TEST" },
+    }, res);
+    assert.equal(res.statusCode, 400);
+});
+
+test("delivery quote does not return zero or invent a fee when unconfigured", async () => {
+    const oldFee = Order.getDeliveryFee;
+    Order.getDeliveryFee = async () => ({ configured: false, fee: null, reason: "Delivery pricing is not configured." });
+    try {
+        const res = response();
+        await orderController.deliveryQuote({ body: { delivery_state: "Lagos" } }, res);
+        assert.equal(res.statusCode, 503);
+        assert.equal(res.body.data.configured, false);
+        assert.equal(res.body.data.delivery_fee, undefined);
+    } finally {
+        Order.getDeliveryFee = oldFee;
     }
 });

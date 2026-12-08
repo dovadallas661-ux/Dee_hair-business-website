@@ -13,6 +13,15 @@ const validProduct = (body) => body && typeof body === "object" && !Array.isArra
     (body.category_id === undefined || body.category_id === null || validId(body.category_id));
 
 const productController = {
+    async getAllAdmin(req, res) {
+        try {
+            const products = await Product.getAllForAdmin();
+            return res.status(200).json({ success: true, count: products.length, data: products });
+        } catch (error) {
+            return res.status(500).json({ success: false, message: "Failed to retrieve archived and active products" });
+        }
+    },
+
     async getAll(_req, res) {
         try {
             const products = await Product.getAll();
