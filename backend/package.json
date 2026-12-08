@@ -5,7 +5,10 @@
   "main": "index.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "migrate:customer-messaging": "node scripts/migrate-customer-messaging.js",
+    "migrate:customer-orders": "node scripts/migrate-customer-orders.js",
+    "test": "node --test tests/*.test.js"
   },
   "keywords": [],
   "author": "",

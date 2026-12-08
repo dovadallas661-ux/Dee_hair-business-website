@@ -6,6 +6,8 @@ const authRoutes = require("./routes/authRoutes");
 const uploadRoutes = require("./routes/uploadRoutes");
 const productImageRoutes = require("./routes/productImageRoutes");
 const productVariationRoutes = require("./routes/productVariationRoutes");
+const messageRoutes = require("./routes/messageRoutes");
+const orderRoutes = require("./routes/orderRoutes");
 const express = require("express");
 const cors = require("cors");
 const app = express();
@@ -19,6 +21,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/uploads", uploadRoutes);
 app.use("/api/product-images", productImageRoutes);
 app.use("/api/product-variations", productVariationRoutes);
+app.use("/api/messages", messageRoutes);
+app.use("/api/orders", orderRoutes);
 
 app.get("/", (_req, res) => {
     res.json({
