@@ -92,7 +92,7 @@ export function HomePage() {
   return <main>
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-art" aria-hidden="true">
-        <img src="/dee-hairlab-hero.svg" alt="" />
+        <img src="/image_56ab37a6.jpg" alt="" />
       </div>
       <div className="hero-copy">
         <span className="hero-kicker">THE DEE HAIRLAB EDIT</span>
