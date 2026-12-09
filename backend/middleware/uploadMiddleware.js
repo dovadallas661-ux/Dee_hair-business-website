@@ -28,4 +28,22 @@ const upload = multer({
     }
 });
 
+const christmasImageUpload = multer({
+    storage,
+    fileFilter: (_req, file, callback) => {
+        const allowed = {
+            "image/jpeg": [".jpg", ".jpeg"],
+            "image/png": [".png"],
+            "image/webp": [".webp"],
+        };
+        const extensions = allowed[file.mimetype];
+        if (extensions && extensions.includes(require("node:path").extname(file.originalname).toLowerCase())) {
+            return callback(null, true);
+        }
+        return callback(new Error("Unsupported file type"), false);
+    },
+    limits: { fileSize: 10 * 1024 * 1024 },
+});
+
 module.exports = upload;
+module.exports.christmasImage = christmasImageUpload;

@@ -33,6 +33,8 @@ export function StorefrontProvider({ children }) {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [settings, setSettings] = useState({});
+  const [christmas, setChristmas] = useState(null);
   const [wishlist, setWishlist] = useState(() => readIds(WISHLIST_KEY));
   const [compare, setCompare] = useState(() => readIds(COMPARE_KEY).slice(0, 3));
   const [cart, setCart] = useState(() => readCart());
@@ -50,6 +52,12 @@ export function StorefrontProvider({ children }) {
       })
       .catch(() => { if (live) setError(true); })
       .finally(() => { if (live) setLoading(false); });
+    api.get("/api/settings/public")
+      .then((settingsResponse) => { if (live) setSettings(settingsResponse?.data?.data || {}); })
+      .catch(() => { /* Public settings fall back to existing verified frontend configuration. */ });
+    api.get("/api/christmas/public")
+      .then((response) => { if (live) setChristmas(response?.data?.data || null); })
+      .catch(() => { if (live) setChristmas(null); });
     return () => { live = false; };
   }, []);
 
@@ -138,10 +146,10 @@ export function StorefrontProvider({ children }) {
   const cartCount = useMemo(() => cartDetails.reduce((total, item) => total + item.quantity, 0), [cartDetails]);
 
   const value = useMemo(() => ({
-    products, categories, loading, error, wishlist, compare, variations, variationErrors,
+    products, categories, loading, error, settings, christmas, wishlist, compare, variations, variationErrors,
     getVariations, toggleWishlist, toggleCompare, cart, cartDetails, cartCount, cartSubtotal,
     addToCart, updateCartQuantity, removeFromCart,
-  }), [products, categories, loading, error, wishlist, compare, variations, variationErrors, getVariations, toggleWishlist, toggleCompare, cart, cartDetails, cartCount, cartSubtotal, addToCart, updateCartQuantity, removeFromCart]);
+  }), [products, categories, loading, error, settings, christmas, wishlist, compare, variations, variationErrors, getVariations, toggleWishlist, toggleCompare, cart, cartDetails, cartCount, cartSubtotal, addToCart, updateCartQuantity, removeFromCart]);
   return <StorefrontContext.Provider value={value}>{children}</StorefrontContext.Provider>;
 }
 

@@ -13,7 +13,7 @@ const bankDetails = {
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
-  const { cartDetails, cartSubtotal, removeFromCart } = useStorefront();
+  const { cartDetails, cartSubtotal, removeFromCart, settings } = useStorefront();
   const [form, setForm] = useState({ customer_name: "", customer_email: "", customer_phone: "", delivery_address: "", delivery_state: "" });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -23,7 +23,12 @@ export default function CheckoutPage() {
   const [evidenceFile, setEvidenceFile] = useState(null);
   const [evidenceNote, setEvidenceNote] = useState("");
   const [evidenceMessage, setEvidenceMessage] = useState("");
-  const bankConfigured = Boolean(bankDetails.bank && bankDetails.accountName && bankDetails.accountNumber);
+  const configuredBank = {
+    bank: settings?.payment?.bank_name || bankDetails.bank,
+    accountName: settings?.payment?.account_name || bankDetails.accountName,
+    accountNumber: settings?.payment?.account_number || bankDetails.accountNumber,
+  };
+  const bankConfigured = Boolean(configuredBank.bank && configuredBank.accountName && configuredBank.accountNumber);
   const itemsPayload = useMemo(() => cartDetails.map((item) => ({
     productId: item.productId,
     quantity: item.quantity,
@@ -77,7 +82,7 @@ export default function CheckoutPage() {
     }
   };
 
-  if (receipt) return <main className="checkout-page content-width"><section className="checkout-success"><span className="store-eyebrow">ORDER RECEIVED</span><h1>Thank you, {form.customer_name.split(" ")[0]}.</h1><p>Your order <strong>{receipt.order_number}</strong> has been recorded. Payment is pending verification; the order is not confirmed or marked paid yet.</p><div className="checkout-transfer"><h2>Bank transfer</h2>{bankConfigured ? <dl><div><dt>Bank</dt><dd>{bankDetails.bank}</dd></div><div><dt>Account name</dt><dd>{bankDetails.accountName}</dd></div><div><dt>Account number</dt><dd>{bankDetails.accountNumber}</dd></div><div><dt>Subtotal</dt><dd>{formatPrice(receipt.subtotal)}</dd></div><div><dt>Delivery fee</dt><dd>{formatPrice(receipt.delivery_fee)}</dd></div><div><dt>Full amount</dt><dd>{formatPrice(receipt.total)}</dd></div></dl> : <p>Dee HairLab has not configured the bank account details. Do not transfer funds until contact information is confirmed.</p>}<p>Delivery is expected within 5–7 days, with a maximum of one week after payment and dispatch confirmation.</p></div><form className="checkout-evidence" onSubmit={submitEvidence}><h2>Submit payment evidence</h2><p>Upload a transfer receipt or screenshot after making the full payment.</p><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setEvidenceFile(event.target.files?.[0] || null)} /><textarea value={evidenceNote} onChange={(event) => setEvidenceNote(event.target.value)} maxLength={500} placeholder="Optional payment note" /><button className="outline-link" type="submit" disabled={!evidenceFile}>Submit evidence</button>{evidenceMessage && <p role="status">{evidenceMessage}</p>}</form><Link className="outline-link" to="/track">Track this order</Link></section></main>;
+  if (receipt) return <main className="checkout-page content-width"><section className="checkout-success"><span className="store-eyebrow">ORDER RECEIVED</span><h1>Thank you, {form.customer_name.split(" ")[0]}.</h1><p>Your order <strong>{receipt.order_number}</strong> has been recorded. Payment is pending verification; the order is not confirmed or marked paid yet.</p><div className="checkout-transfer"><h2>Bank transfer</h2>{bankConfigured ? <dl><div><dt>Bank</dt><dd>{configuredBank.bank}</dd></div><div><dt>Account name</dt><dd>{configuredBank.accountName}</dd></div><div><dt>Account number</dt><dd>{configuredBank.accountNumber}</dd></div><div><dt>Subtotal</dt><dd>{formatPrice(receipt.subtotal)}</dd></div><div><dt>Delivery fee</dt><dd>{formatPrice(receipt.delivery_fee)}</dd></div><div><dt>Full amount</dt><dd>{formatPrice(receipt.total)}</dd></div></dl> : <p>Dee HairLab has not configured the bank account details. Do not transfer funds until contact information is confirmed.</p>}<p>{deliveryQuote?.delivery_period ? `Estimated delivery: ${deliveryQuote.delivery_period}.` : "Estimated delivery timing has not been configured."}{deliveryQuote?.delivery_instructions ? ` ${deliveryQuote.delivery_instructions}` : ""}</p>{settings?.payment?.instructions && <p>{settings.payment.instructions}</p>}</div><form className="checkout-evidence" onSubmit={submitEvidence}><h2>Submit payment evidence</h2><p>Upload a transfer receipt or screenshot after making the full payment.</p><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setEvidenceFile(event.target.files?.[0] || null)} /><textarea value={evidenceNote} onChange={(event) => setEvidenceNote(event.target.value)} maxLength={500} placeholder="Optional payment note" /><button className="outline-link" type="submit" disabled={!evidenceFile}>Submit evidence</button>{evidenceMessage && <p role="status">{evidenceMessage}</p>}</form><Link className="outline-link" to="/track">Track this order</Link></section></main>;
 
   if (!cartDetails.length) return <main className="checkout-page content-width"><section className="checkout-empty"><span className="store-eyebrow">CHECKOUT</span><h1>Your bag is empty</h1><p>Add a product before starting checkout.</p><Link className="outline-link" to="/shop">Shop the collection</Link></section></main>;
 

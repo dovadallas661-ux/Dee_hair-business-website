@@ -4,16 +4,19 @@ const jwt = require("jsonwebtoken");
 const authenticate = require("../middleware/authMiddleware");
 function response() { return { statusCode: 200, body: null, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } }; }
 
-test("JWT middleware accepts valid token and rejects missing token", () => {
+test("JWT middleware accepts valid token and rejects missing token", async () => {
   const prior = process.env.JWT_SECRET; process.env.JWT_SECRET = "safe-test-only-secret";
+  const Admin = require("../models/adminModel");
+  const oldFindById = Admin.findById;
+  Admin.findById = async (id) => id === 3 ? { id: 3, name: "Test Admin", email: "admin@example.test", role: "admin" } : null;
   try {
     const token = jwt.sign({ id: 3, role: "admin" }, process.env.JWT_SECRET);
     const req = { headers: { authorization: `Bearer ${token}` } }; const res = response(); let passed = false;
-    authenticate(req, res, () => { passed = true; });
+    await authenticate(req, res, () => { passed = true; });
     assert.equal(passed, true); assert.equal(req.admin.id, 3);
     const denied = response(); authenticate({ headers: {} }, denied, () => assert.fail("must not pass"));
     assert.equal(denied.statusCode, 401);
-  } finally { if (prior === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = prior; }
+  } finally { Admin.findById = oldFindById; if (prior === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = prior; }
 });
 const authController = require("../controllers/authController");
 const bcrypt = require("bcryptjs");

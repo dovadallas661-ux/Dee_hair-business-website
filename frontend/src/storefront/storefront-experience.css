@@ -1,5 +1,109 @@
 /* Customer storefront extensions. The admin uses its own .admin-root stylesheet. */
 .storefront { --ink:#211d18; --gold:#a77d3a; --gold-light:#d6bd8d; --ivory:#fbf9f5; --paper:#fff; --muted:#827b71; color:var(--ink); background:var(--paper); font-family:"DM Sans",sans-serif; min-height:100vh; overflow:clip; }
+.storefront[data-theme="dark"] {
+  --ink:#f7f1e7;
+  --gold:#d2ad70;
+  --gold-light:#b9955e;
+  --ivory:#171511;
+  --paper:#100f0d;
+  --muted:#b8b0a4;
+  color:var(--ink);
+  background:var(--paper);
+}
+.storefront[data-theme="dark"] .store-nav,
+.storefront[data-theme="dark"] .header-search,
+.storefront[data-theme="dark"] .cart-drawer,
+.storefront[data-theme="dark"] .cart-drawer-footer,
+.storefront[data-theme="dark"] .quick-view,
+.storefront[data-theme="dark"] .messaging-panel,
+.storefront[data-theme="dark"] .customer-chat-panel,
+.storefront[data-theme="dark"] .modal-panel { background:#161511; border-color:#332e25; }
+.storefront[data-theme="dark"] .store-nav { border-bottom-color:#332e25; }
+.storefront[data-theme="dark"] .store-actions button,
+.storefront[data-theme="dark"] .store-actions a,
+.storefront[data-theme="dark"] .cart-drawer-head button,
+.storefront[data-theme="dark"] .quantity-control button,
+.storefront[data-theme="dark"] .pagination button,
+.storefront[data-theme="dark"] .filter-toggle,
+.storefront[data-theme="dark"] .carousel-controls button { background:#181712; color:var(--ink); border-color:#3d372d; }
+.storefront[data-theme="dark"] input,
+.storefront[data-theme="dark"] textarea,
+.storefront[data-theme="dark"] select,
+.storefront[data-theme="dark"] .header-search input,
+.storefront[data-theme="dark"] .shop-toolbar select,
+.storefront[data-theme="dark"] .shop-filters select,
+.storefront[data-theme="dark"] .shop-filters > label input,
+.storefront[data-theme="dark"] .testimonial-form input,
+.storefront[data-theme="dark"] .testimonial-form textarea,
+.storefront[data-theme="dark"] .contact-form input,
+.storefront[data-theme="dark"] .contact-form textarea { background:#1c1a16; color:#f7f1e7; border-color:#40392d; }
+.storefront[data-theme="dark"] .store-empty,
+.storefront[data-theme="dark"] .testimonial-frame,
+.storefront[data-theme="dark"] .testimonial-form,
+.storefront[data-theme="dark"] .shop-filters,
+.storefront[data-theme="dark"] .cart-line,
+.storefront[data-theme="dark"] .checkout-summary,
+.storefront[data-theme="dark"] .checkout-transfer,
+.storefront[data-theme="dark"] .checkout-evidence,
+.storefront[data-theme="dark"] .policy-page section,
+.storefront[data-theme="dark"] .contact-panel { background:#171612; border-color:#3a3429; }
+.storefront[data-theme="dark"] .theme-toggle svg { color:var(--gold-light); }
+.storefront[data-theme="dark"] .product-reviews,
+.storefront[data-theme="dark"] .review-form,
+.storefront[data-theme="dark"] .track-result,
+.storefront[data-theme="dark"] .track-form,
+.storefront[data-theme="dark"] .compare-table,
+.storefront[data-theme="dark"] .quick-view-panel { background:#171612; color:var(--ink); border-color:#3a3429; }
+.storefront[data-theme="dark"] .compare-table th,
+.storefront[data-theme="dark"] .compare-table td { background:#171612; border-color:#3a3429; color:var(--ink); }
+.storefront { position:relative; isolation:isolate; }
+.storefront > :not(.christmas-atmosphere) { position:relative; z-index:1; }
+.christmas-atmosphere { position:fixed; z-index:0; inset:88px 0 0; overflow:hidden; pointer-events:none; }
+.christmas-zone { position:absolute; overflow:hidden; opacity:.2; -webkit-mask-image:radial-gradient(ellipse at center,#000 20%,transparent 78%); mask-image:radial-gradient(ellipse at center,#000 20%,transparent 78%); }
+.christmas-zone img { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover; opacity:0; transform:scale(1.09); transition:opacity 1.1s ease,transform 3s ease; filter:saturate(.78); }
+.christmas-zone img.is-current { opacity:1; transform:scale(1); }
+.christmas-zone.zone1 { top:3vh; right:-2vw; width:34vw; height:32vh; }
+.christmas-zone.zone2 { top:38vh; left:-4vw; width:30vw; height:32vh; }
+.christmas-zone.zone3 { right:12vw; bottom:1vh; width:35vw; height:28vh; }
+.christmas-atmosphere.is-preview { position:absolute; inset:0; }
+.christmas-atmosphere.is-preview .christmas-zone { opacity:.62; }
+.christmas-announcement { padding:8px 18px; text-align:center; color:#f8f2e7; background:linear-gradient(90deg,#284334,#672d36,#284334); font-size:11px; letter-spacing:.04em; }
+.christmas-nav-accent { color:#b79a5c; font-size:15px; line-height:1; text-shadow:0 0 9px #b79a5c70; }
+.storefront[data-christmas="on"] .messaging-launcher::before { content:""; position:absolute; z-index:2; width:16px; height:9px; top:-5px; right:5px; border-radius:12px 12px 2px 2px; background:#9f333a; transform:rotate(18deg); box-shadow:0 -2px 0 1px #fff8ed inset; }
+.storefront[data-christmas="on"] .messaging-launcher::after { content:""; position:absolute; z-index:3; width:6px; height:6px; top:-8px; right:3px; border-radius:50%; background:#fff8ed; }
+.storefront[data-christmas="on"] .product-card { position:relative; }
+.storefront[data-christmas="on"] .product-card::after { content:"✦"; position:absolute; top:7px; right:9px; z-index:2; color:#b79a5c; font-size:13px; text-shadow:0 1px 5px #fff; pointer-events:none; }
+.storefront[data-christmas="on"] .testimonials { background:color-mix(in srgb,var(--ivory) 84%,transparent); }
+.storefront[data-christmas="on"] .real-looks { background:color-mix(in srgb,var(--paper) 86%,transparent); }
+.storefront[data-christmas="on"] .cart-drawer,
+.storefront[data-christmas="on"] .cart-drawer-footer,
+.storefront[data-christmas="on"] .checkout-summary,
+.storefront[data-christmas="on"] .checkout-transfer,
+.storefront[data-christmas="on"] .contact-details { background:color-mix(in srgb,var(--paper) 94%,transparent); }
+.storefront[data-christmas="on"] .about-art { background:linear-gradient(145deg,color-mix(in srgb,var(--ivory) 86%,transparent),color-mix(in srgb,#e8dfd2 84%,transparent)); }
+.storefront[data-christmas="on"] .compare-table thead th { background:color-mix(in srgb,var(--ivory) 90%,transparent); }
+.christmas-preview-scrim { position:fixed; inset:0; z-index:20; display:grid; place-items:center; padding:24px; background:#17130f88; }
+.christmas-preview-modal { width:min(820px,100%); max-height:min(90vh,900px); overflow:auto; padding:22px; background:var(--paper); color:var(--ink); border-radius:9px; }
+.christmas-preview-modal > header { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.christmas-preview-modal h2 { margin:7px 0; font:400 25px "Playfair Display",Georgia,serif; }
+.christmas-preview-stage { position:relative; min-height:300px; margin-top:18px; display:grid; place-items:center; overflow:hidden; isolation:isolate; background:linear-gradient(135deg,#f6f0e5,#ebe2d5); border:1px solid #e8dfd3; }
+.christmas-preview-copy { position:relative; z-index:2; padding:30px; text-align:center; color:#251f18; background:#fffdf0c9; }
+.christmas-preview-copy span { color:#826b40; font-size:10px; letter-spacing:.2em; }
+.christmas-preview-copy h3 { margin:12px 0; font:400 32px "Playfair Display",Georgia,serif; }
+.christmas-preview-copy p { margin:0; font-size:12px; }
+.christmas-preview-zones { display:flex; flex-wrap:wrap; gap:10px 20px; margin-top:14px; color:var(--muted); font-size:11px; }
+.storefront[data-theme="dark"] .christmas-preview-stage { background:linear-gradient(135deg,#252219,#171511); border-color:#3a3429; }
+.storefront[data-theme="dark"] .christmas-preview-copy { color:#f7f1e7; background:#171511cf; }
+@media (max-width:700px) {
+  .christmas-atmosphere { inset:70px 0 0; }
+  .christmas-zone.zone1 { top:8vh; right:-8vw; width:58vw; height:24vh; }
+  .christmas-zone.zone2 { top:43vh; left:-12vw; width:54vw; height:24vh; }
+  .christmas-zone.zone3 { right:-1vw; bottom:5vh; width:60vw; height:22vh; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .christmas-zone img { transition:none; transform:none; }
+  .christmas-announcement,.christmas-nav-accent { text-shadow:none; }
+}
 .storefront * { box-sizing:border-box; }
 .storefront a { color:inherit; }
 .content-width { width:min(1240px,calc(100% - 72px)); margin-inline:auto; }

@@ -4,11 +4,13 @@ const express = require("express");
 const jwt = require("jsonwebtoken");
 const Product = require("../models/productModel");
 const ProductImage = require("../models/productImageModel");
+const Admin = require("../models/adminModel");
 const imageRoutes = require("../routes/productImageRoutes");
 
 test("authenticated JSON media POST is parsed by the mounted route", async () => {
-  const oldSecret = process.env.JWT_SECRET; const oldGet = Product.getById; const oldCreate = ProductImage.create;
+  const oldSecret = process.env.JWT_SECRET; const oldGet = Product.getById; const oldCreate = ProductImage.create; const oldAdmin = Admin.findById;
   process.env.JWT_SECRET = "safe-test-only-secret";
+  Admin.findById = async (id) => ({ id, name: "Test Admin", email: "admin@example.test", role: "admin" });
   Product.getById = async (id) => ({ id });
   ProductImage.create = async (media) => ({ id: 12, ...media });
   const app = express(); app.use(express.json()); app.use("/api/product-images", imageRoutes);
@@ -26,7 +28,7 @@ test("authenticated JSON media POST is parsed by the mounted route", async () =>
     assert.equal(body.data.product_id, 8);
   } finally {
     await new Promise((resolve) => server.close(resolve));
-    Product.getById = oldGet; ProductImage.create = oldCreate;
+    Product.getById = oldGet; ProductImage.create = oldCreate; Admin.findById = oldAdmin;
     if (oldSecret === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = oldSecret;
   }
 });

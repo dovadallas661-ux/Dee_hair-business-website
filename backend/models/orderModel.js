@@ -14,23 +14,32 @@ function parseConfiguredRates() {
 
 const Order = {
     async listDeliveryRates() {
-        const [rows] = await pool.execute("SELECT state, fee, is_confirmed, updated_at FROM delivery_rates ORDER BY state");
+        const [rows] = await pool.execute("SELECT state, fee, is_confirmed, is_enabled, estimated_days, instructions, updated_at FROM delivery_rates ORDER BY state");
         return rows;
     },
-    async setDeliveryRate(state, fee) {
+    async setDeliveryRate(state, fee, options = {}) {
         await pool.execute(
-            "INSERT INTO delivery_rates (state, fee, is_confirmed) VALUES (?, ?, TRUE) ON DUPLICATE KEY UPDATE fee = VALUES(fee), is_confirmed = TRUE",
-            [state, fee]
+            `INSERT INTO delivery_rates (state, fee, is_confirmed, is_enabled, estimated_days, instructions)
+             VALUES (?, ?, TRUE, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE fee = VALUES(fee), is_confirmed = TRUE,
+             is_enabled = VALUES(is_enabled), estimated_days = VALUES(estimated_days), instructions = VALUES(instructions)`,
+            [state, fee, options.is_enabled === false ? 0 : 1, options.estimated_days || null, options.instructions || null]
         );
     },
     async getDeliveryFee(state) {
         if (!states.includes(state)) return { configured: false, fee: null, reason: "A valid Nigerian state is required." };
         const [rows] = await pool.execute(
-            "SELECT fee, is_confirmed FROM delivery_rates WHERE state = ?",
+            "SELECT fee, is_confirmed, is_enabled, estimated_days, instructions FROM delivery_rates WHERE state = ?",
             [state]
         );
-        if (rows[0]?.is_confirmed === 1) {
-            return { configured: true, fee: Number(rows[0].fee), reason: null };
+        if (rows[0]?.is_confirmed === 1 && rows[0]?.is_enabled === 1) {
+            return {
+                configured: true,
+                fee: Number(rows[0].fee),
+                reason: null,
+                estimated_days: rows[0].estimated_days || null,
+                instructions: rows[0].instructions || null,
+            };
         }
         const configured = parseConfiguredRates();
         const stateFee = configured[state];

@@ -7,7 +7,7 @@ import QuickViewModal from "./QuickViewModal";
 import { isStoreFlag, useStorefront } from "./StorefrontContext";
 import { StoreEmptyState } from "./PageSkeletons";
 import CustomerChat from "./CustomerChat";
-import { businessContact, whatsappUrl } from "./businessContact";
+import { businessContact } from "./businessContact";
 import { publicApi } from "../services/api";
 
 const PAGE_SIZE = 12;
@@ -294,22 +294,33 @@ const policies = {
 };
 
 export function PolicyPage({ policy }) {
+  const { settings } = useStorefront();
   const item = policies[policy];
   if (!item) return <main className="content-width utility-page"><h1>Policy not found</h1></main>;
-  return <main className="content-width utility-page policy-page"><span className="store-eyebrow">DEE HAIRLAB POLICY</span><h1>{item.title}</h1>{item.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}</main>;
+  const policyKey = policy === "returns" ? "returns" : policy;
+  const saved = settings?.policies?.[policyKey];
+  const paragraphs = saved ? [saved] : item.paragraphs;
+  return <main className="content-width utility-page policy-page"><span className="store-eyebrow">DEE HAIRLAB POLICY</span><h1>{item.title}</h1>{paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}</main>;
 }
 
 export function AboutPage() {
-  return <main className="about-page content-width"><section className="about-intro"><span className="store-eyebrow">OUR STORY</span><h1 className="about-logo-heading"><img src={businessContact.logo} alt="Dee HairLab" /></h1><div className="about-copy"><p>At Dee HairLab, we believe beautiful hair should feel effortless and accessible. Our goal is to help every customer express their style and confidence through carefully selected hair collections. We combine elegance, versatility and affordability to make finding your next look an enjoyable experience.</p><p className="starter-note">Editable starter introduction</p></div></section><div className="about-art" aria-hidden="true" /><section className="about-values"><span className="store-eyebrow">OUR APPROACH</span><h2>Find a look that feels like you.</h2><Link className="outline-link" to="/shop">Explore the collection</Link></section></main>;
+  const { settings } = useStorefront();
+  const logo = settings?.business?.logo_url || businessContact.fullLogo;
+  const description = settings?.business?.description || "At Dee HairLab, we believe beautiful hair should feel effortless and accessible. Our goal is to help every customer express their style and confidence through carefully selected hair collections.";
+  return <main className="about-page content-width"><section className="about-intro"><span className="store-eyebrow">OUR STORY</span><h1 className="about-logo-heading"><img src={logo} alt="Dee HairLab" /></h1><div className="about-copy"><p>{description}</p>{settings?.business?.address && <p>{settings.business.address}</p>}<p className="starter-note">{settings?.business?.working_hours || "Working hours will appear here when configured."}</p></div></section><div className="about-art" aria-hidden="true" /><section className="about-values"><span className="store-eyebrow">OUR APPROACH</span><h2>{settings?.business?.tagline || "Find a look that feels like you."}</h2><Link className="outline-link" to="/shop">Explore the collection</Link></section></main>;
 }
 
 export function ContactPage() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
+  const { settings } = useStorefront();
+  const email = settings?.contact?.email || settings?.business?.email || businessContact.email;
+  const phone = settings?.contact?.phone || settings?.business?.phone || businessContact.phone;
+  const whatsapp = String(settings?.contact?.whatsapp || settings?.business?.whatsapp || businessContact.whatsappNumber || "").replace(/\D/g, "");
   useEffect(() => { if (location.hash === "#message") document.getElementById("message")?.scrollIntoView({ behavior: "smooth" }); }, [location.hash]);
   const initialMessage = searchParams.get("product") ? `Hello, I’d like to ask about ${searchParams.get("product")}.` : "";
   return <main className="contact-page content-width"><section className="contact-intro"><span className="store-eyebrow">CUSTOMER CARE</span><h1>We’d love to hear from you.</h1><p>Questions about a product or your next look? Send us a message or reach out directly.</p></section>
-    <div className="contact-layout"><aside className="contact-details"><h2>Get in touch</h2><p>Our team is happy to help with product and order enquiries.</p><div className="contact-detail-card"><span>Email</span>{businessContact.email ? <a href={`mailto:${businessContact.email}`}>{businessContact.email}</a> : <strong>Not configured</strong>}</div><div className="contact-detail-card"><span>Phone</span>{businessContact.phone ? <a href={`tel:${businessContact.phone.replace(/\s/g, "")}`}>{businessContact.phone}</a> : <strong>Not configured</strong>}</div><div className="contact-detail-card"><span>WhatsApp</span>{whatsappUrl() ? <a className="whatsapp-contact-button" href={whatsappUrl()} target="_blank" rel="noreferrer">Chat with us on WhatsApp</a> : <button className="whatsapp-contact-button" type="button" disabled>WhatsApp number not configured</button>}</div></aside>
+    <div className="contact-layout"><aside className="contact-details"><h2>Get in touch</h2><p>{settings?.contact?.support_instructions || "Our team is happy to help with product and order enquiries."}</p><div className="contact-detail-card"><span>Email</span>{email ? <a href={`mailto:${email}`}>{email}</a> : <strong>Not configured</strong>}</div><div className="contact-detail-card"><span>Phone</span>{phone ? <a href={`tel:${phone.replace(/\s/g, "")}`}>{phone}</a> : <strong>Not configured</strong>}</div><div className="contact-detail-card"><span>WhatsApp</span>{whatsapp ? <a className="whatsapp-contact-button" href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer">Chat with us on WhatsApp</a> : <button className="whatsapp-contact-button" type="button" disabled>WhatsApp number not configured</button>}</div>{settings?.contact?.working_hours && <div className="contact-detail-card"><span>Working hours</span><strong>{settings.contact.working_hours}</strong></div>}</aside>
       <div id="message"><CustomerChat initialMessage={initialMessage} /></div>
     </div>
   </main>;

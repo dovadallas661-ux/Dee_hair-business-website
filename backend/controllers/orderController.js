@@ -16,7 +16,19 @@ const orderController = {
         const state = clean(req.body?.state);
         const fee = Number(req.body?.fee);
         if (!states.includes(state) || !Number.isFinite(fee) || fee < 0) return res.status(400).json({ success: false, message: "Enter a valid state and non-negative approved fee." });
-        try { await Order.setDeliveryRate(state, fee); return res.json({ success: true, message: `Delivery fee for ${state} saved.` }); }
+        if (typeof req.body?.is_enabled !== "undefined" && typeof req.body.is_enabled !== "boolean") {
+            return res.status(400).json({ success: false, message: "Delivery availability must be a boolean." });
+        }
+        const estimatedDays = clean(req.body?.estimated_days).slice(0, 100);
+        const instructions = clean(req.body?.instructions).slice(0, 500);
+        try {
+            await Order.setDeliveryRate(state, fee, {
+                is_enabled: req.body?.is_enabled !== false,
+                estimated_days: estimatedDays,
+                instructions,
+            });
+            return res.json({ success: true, message: `Delivery fee for ${state} saved.` });
+        }
         catch (_error) { return res.status(500).json({ success: false, message: "Delivery fee could not be saved." }); }
     },
 
@@ -33,7 +45,15 @@ const orderController = {
         const state = clean(req.body?.delivery_state);
         const result = await Order.getDeliveryFee(state);
         if (!result.configured) return res.status(503).json({ success: false, message: result.reason, data: { configured: false } });
-        return res.json({ success: true, data: { delivery_fee: result.fee, state, delivery_period: "5-7 days (maximum one week)" } });
+        return res.json({
+            success: true,
+            data: {
+                delivery_fee: result.fee,
+                state,
+                delivery_period: result.estimated_days || null,
+                delivery_instructions: result.instructions || null,
+            },
+        });
     },
 
     async track(req, res) {

@@ -1,6 +1,13 @@
 const db = require("../config/database");
 
 const Admin = {
+    async findById(id) {
+        const [rows] = await db.query(
+            "SELECT id, name, email, role FROM admins WHERE id = ?",
+            [id]
+        );
+        return rows[0];
+    },
     async findByEmail(email) {
         const [rows] = await db.query(
             `SELECT id, name, email, password_hash, role
