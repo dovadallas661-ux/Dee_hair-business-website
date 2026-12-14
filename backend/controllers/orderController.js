@@ -1,4 +1,5 @@
 const Order = require("../models/orderModel");
+const crypto = require("node:crypto");
 const uploadToCloudinary = require("../services/cloudinaryService");
 const trackingAttempts = new Map();
 
@@ -48,6 +49,7 @@ const orderController = {
         return res.json({
             success: true,
             data: {
+                configured: true,
                 delivery_fee: result.fee,
                 state,
                 delivery_period: result.estimated_days || null,
@@ -111,6 +113,9 @@ const orderController = {
         if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 50) {
             return res.status(400).json({ success: false, message: "Your cart is empty or contains too many items." });
         }
+        if (typeof body.idempotency_key !== "string" || !/^[A-Za-z0-9._:-]{16,128}$/.test(body.idempotency_key)) {
+            return res.status(400).json({ success: false, message: "A valid checkout request key is required." });
+        }
 
         const items = [];
         for (const item of body.items) {
@@ -124,7 +129,15 @@ const orderController = {
         }
 
         try {
-            const order = await Order.create({ customer, items });
+            const idempotencyHash = crypto.createHash("sha256")
+                .update(JSON.stringify({ customer, items }))
+                .digest("hex");
+            const order = await Order.create({
+                customer,
+                items,
+                idempotencyKey: body.idempotency_key,
+                idempotencyHash,
+            });
             return res.status(201).json({
                 success: true,
                 data: order,
@@ -136,6 +149,7 @@ const orderController = {
             if (error.code === "VARIATION_UNAVAILABLE") return res.status(409).json({ success: false, message: "One of the selected product options is unavailable." });
             if (error.code === "INVALID_VARIATIONS") return res.status(400).json({ success: false, message: "One of the selected product options is invalid." });
             if (error.code === "DELIVERY_FEE_NOT_CONFIGURED") return res.status(503).json({ success: false, message: "Delivery pricing is not configured for this state. Please contact Dee HairLab." });
+            if (error.code === "IDEMPOTENCY_CONFLICT") return res.status(409).json({ success: false, message: "This checkout request key was already used with different order details. Start a new checkout attempt." });
             console.error("Order creation failed:", error.message);
             return res.status(500).json({ success: false, message: "The order could not be recorded. Please try again." });
         }

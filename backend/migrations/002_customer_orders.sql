@@ -13,10 +13,13 @@ CREATE TABLE IF NOT EXISTS customer_orders (
     delivery_fee DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     total DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     delivery_fee_status ENUM('to_be_confirmed') NOT NULL DEFAULT 'to_be_confirmed',
+    idempotency_key VARCHAR(128) NULL,
+    idempotency_hash CHAR(64) NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     KEY idx_customer_orders_created (created_at),
-    KEY idx_customer_orders_status (status, payment_verification)
+    KEY idx_customer_orders_status (status, payment_verification),
+    UNIQUE KEY uq_customer_orders_idempotency (idempotency_key)
 );
 
 CREATE TABLE IF NOT EXISTS customer_order_items (

@@ -113,6 +113,51 @@ const productImageController = {
     }
     ,
 
+    async updateMedia(req, res) {
+        try {
+            if (!validId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid media ID" });
+            const body = req.body;
+            if (!body || typeof body !== "object" || Array.isArray(body)) {
+                return res.status(400).json({ success: false, message: "A JSON request body is required" });
+            }
+            const existing = await ProductImage.getById(req.params.id);
+            if (!existing) return res.status(404).json({ success: false, message: "Product media not found" });
+            const altText = body.alt_text === undefined ? existing.alt_text : body.alt_text;
+            const sortOrder = body.sort_order === undefined ? existing.sort_order : body.sort_order;
+            if ((altText !== null && (typeof altText !== "string" || altText.length > 255)) ||
+                !Number.isInteger(Number(sortOrder)) || Number(sortOrder) < 0 || Number(sortOrder) > 2147483647) {
+                return res.status(400).json({ success: false, message: "Enter valid media text and a non-negative display order." });
+            }
+            const updated = await ProductImage.updateMetadata(req.params.id, {
+                alt_text: typeof altText === "string" && altText.trim() ? altText.trim() : null,
+                sort_order: Number(sortOrder),
+            });
+            return res.json({ success: true, message: "Product media updated successfully", data: updated });
+        } catch (error) {
+            console.error("Update product media failed:", error.message);
+            return res.status(500).json({ success: false, message: "Product media could not be updated." });
+        }
+    },
+
+    async reorder(req, res) {
+        if (!validId(req.params.productId)) return res.status(400).json({ success: false, message: "Invalid product ID" });
+        const mediaIds = req.body?.media_ids;
+        if (!Array.isArray(mediaIds) || mediaIds.some((id) => !validId(id)) ||
+            new Set(mediaIds.map(Number)).size !== mediaIds.length) {
+            return res.status(400).json({ success: false, message: "A unique ordered list of media IDs is required." });
+        }
+        try {
+            const product = await Product.getById(Number(req.params.productId));
+            if (!product) return res.status(404).json({ success: false, message: "Product not found." });
+            await ProductImage.reorderForProduct(Number(req.params.productId), mediaIds.map(Number));
+            return res.json({ success: true, message: "Product media order updated." });
+        } catch (error) {
+            if (error.code === "MEDIA_ORDER_MISMATCH") return res.status(400).json({ success: false, message: "The media list does not match this product." });
+            console.error("Reorder product media failed:", error.message);
+            return res.status(500).json({ success: false, message: "Product media order could not be updated." });
+        }
+    },
+
     async deleteMedia(req, res) {
         try {
             if (!validId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid media ID" });
@@ -127,7 +172,7 @@ const productImageController = {
             const deleted = await ProductImage.delete(req.params.id);
             if (!deleted) return res.status(404).json({ success: false, message: "Product media not found" });
 
-            if (media.cloudinary_public_id) {
+            if (media.cloudinary_public_id && await ProductImage.countByCloudinaryPublicId(media.cloudinary_public_id) === 0) {
                 try {
                     await cloudinaryService.deleteFromCloudinary(media.cloudinary_public_id, media.media_type);
                 } catch (_error) {

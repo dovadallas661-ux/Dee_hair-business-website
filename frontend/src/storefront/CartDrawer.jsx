@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { formatPrice } from "./ProductCard";
@@ -5,6 +6,19 @@ import { useStorefront } from "./StorefrontContext";
 
 export default function CartDrawer({ open, onClose }) {
   const { cartDetails, cartCount, cartSubtotal, updateCartQuantity, removeFromCart } = useStorefront();
+  useEffect(() => {
+    if (!open) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open, onClose]);
   if (!open) return null;
   return <div className="cart-scrim" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <aside className="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">

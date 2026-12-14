@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { publicApi } from "../services/api";
 import { formatPrice } from "./ProductCard";
@@ -10,6 +10,11 @@ const bankDetails = {
   accountName: import.meta.env.VITE_BANK_ACCOUNT_NAME,
   accountNumber: import.meta.env.VITE_BANK_ACCOUNT_NUMBER,
 };
+const ORDER_DRAFT_KEY = "dee-hairlab-order-draft-v1";
+
+function createRequestKey() {
+  return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+}
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -23,6 +28,7 @@ export default function CheckoutPage() {
   const [evidenceFile, setEvidenceFile] = useState(null);
   const [evidenceNote, setEvidenceNote] = useState("");
   const [evidenceMessage, setEvidenceMessage] = useState("");
+  const orderDraft = useRef(null);
   const configuredBank = {
     bank: settings?.payment?.bank_name || bankDetails.bank,
     accountName: settings?.payment?.account_name || bankDetails.accountName,
@@ -34,6 +40,21 @@ export default function CheckoutPage() {
     quantity: item.quantity,
     variationIds: item.variationIds,
   })), [cartDetails]);
+  const getIdempotencyKey = (payload) => {
+    const fingerprint = JSON.stringify(payload);
+    if (orderDraft.current?.fingerprint === fingerprint) return orderDraft.current.key;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(ORDER_DRAFT_KEY) || "null");
+      if (saved?.fingerprint === fingerprint && typeof saved.key === "string") {
+        orderDraft.current = saved;
+        return saved.key;
+      }
+    } catch { /* Session storage may be unavailable. */ }
+    const draft = { fingerprint, key: createRequestKey() };
+    orderDraft.current = draft;
+    try { sessionStorage.setItem(ORDER_DRAFT_KEY, JSON.stringify(draft)); } catch { /* Session storage may be unavailable. */ }
+    return draft.key;
+  };
 
   useEffect(() => {
     if (!form.delivery_state) { setDeliveryQuote(null); return undefined; }
@@ -54,8 +75,14 @@ export default function CheckoutPage() {
     if (!deliveryQuote?.delivery_fee && deliveryQuote?.configured !== true) { setError(deliveryQuote?.message || "Choose a state with configured delivery pricing."); return; }
     setSubmitting(true);
     try {
-      const response = await publicApi.post("/api/orders", { ...form, items: itemsPayload });
+      const orderPayload = { ...form, items: itemsPayload };
+      const response = await publicApi.post("/api/orders", {
+        ...orderPayload,
+        idempotency_key: getIdempotencyKey(orderPayload),
+      });
       setReceipt(response.data.data);
+      orderDraft.current = null;
+      try { sessionStorage.removeItem(ORDER_DRAFT_KEY); } catch { /* Session storage may be unavailable. */ }
       cartDetails.forEach((item) => removeFromCart(item.productId, item.variationIds));
     } catch (requestError) {
       setError(requestError.response?.data?.message || "The order could not be recorded. Please try again.");

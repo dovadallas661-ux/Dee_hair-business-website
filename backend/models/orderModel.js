@@ -12,6 +12,19 @@ function parseConfiguredRates() {
     }
 }
 
+function checkoutResult(order) {
+    return {
+        id: order.id,
+        order_number: order.order_number,
+        status: order.status,
+        payment_verification: order.payment_verification,
+        subtotal: Number(order.subtotal),
+        delivery_fee: Number(order.delivery_fee),
+        total: Number(order.total),
+        delivery_fee_status: order.delivery_fee_status,
+    };
+}
+
 const Order = {
     async listDeliveryRates() {
         const [rows] = await pool.execute("SELECT state, fee, is_confirmed, is_enabled, estimated_days, instructions, updated_at FROM delivery_rates ORDER BY state");
@@ -52,10 +65,33 @@ const Order = {
         return { configured: false, fee: null, reason: "The approved delivery fee for this state has not been configured." };
     },
 
-    async create({ customer, items }) {
+    async getByIdempotencyKey(idempotencyKey) {
+        const [rows] = await pool.execute(
+            `SELECT id, order_number, status, payment_verification, subtotal, delivery_fee, total,
+                    delivery_fee_status, idempotency_hash
+             FROM customer_orders WHERE idempotency_key = ?`,
+            [idempotencyKey]
+        );
+        return rows[0] || null;
+    },
+
+    async create({ customer, items, idempotencyKey, idempotencyHash }) {
         const connection = await pool.getConnection();
         try {
             await connection.beginTransaction();
+            const [existingOrders] = await connection.execute(
+                `SELECT id, order_number, status, payment_verification, subtotal, delivery_fee, total,
+                        delivery_fee_status, idempotency_hash
+                 FROM customer_orders WHERE idempotency_key = ?`,
+                [idempotencyKey]
+            );
+            if (existingOrders[0]) {
+                if (existingOrders[0].idempotency_hash !== idempotencyHash) {
+                    throw Object.assign(new Error("Checkout key reused with different details"), { code: "IDEMPOTENCY_CONFLICT" });
+                }
+                await connection.commit();
+                return checkoutResult(existingOrders[0]);
+            }
             let subtotal = 0;
             const validatedItems = [];
 
@@ -145,9 +181,10 @@ const Order = {
             const [order] = await connection.execute(
                 `INSERT INTO customer_orders
                  (order_number, customer_name, customer_email, customer_phone, delivery_address, delivery_state,
-                  payment_method, status, payment_verification, subtotal, delivery_fee, total, delivery_fee_status)
-                  VALUES (?, ?, ?, ?, ?, ?, 'bank_transfer', 'pending_payment', 'pending', ?, ?, ?, 'confirmed')`,
-                [orderNumber, customer.name, customer.email, customer.phone, customer.address, customer.state, subtotal, deliveryFee, total]
+                 payment_method, status, payment_verification, subtotal, delivery_fee, total, delivery_fee_status,
+                 idempotency_key, idempotency_hash)
+                 VALUES (?, ?, ?, ?, ?, ?, 'bank_transfer', 'pending_payment', 'pending', ?, ?, ?, 'confirmed', ?, ?)`,
+                [orderNumber, customer.name, customer.email, customer.phone, customer.address, customer.state, subtotal, deliveryFee, total, idempotencyKey, idempotencyHash]
             );
 
             for (const item of validatedItems) {
@@ -176,7 +213,7 @@ const Order = {
                 [`Order ${orderNumber} was submitted`, `/admin/orders/${order.insertId}`, order.insertId]
             );
             await connection.commit();
-            return {
+            return checkoutResult({
                 id: order.insertId,
                 order_number: orderNumber,
                 status: "pending_payment",
@@ -185,9 +222,18 @@ const Order = {
                 delivery_fee: deliveryFee,
                 total,
                 delivery_fee_status: "confirmed",
-            };
+            });
         } catch (error) {
             await connection.rollback();
+            if (error.code === "ER_DUP_ENTRY" && idempotencyKey) {
+                const existing = await this.getByIdempotencyKey(idempotencyKey);
+                if (existing) {
+                    if (existing.idempotency_hash !== idempotencyHash) {
+                        throw Object.assign(new Error("Checkout key reused with different details"), { code: "IDEMPOTENCY_CONFLICT" });
+                    }
+                    return checkoutResult(existing);
+                }
+            }
             throw error;
         } finally {
             connection.release();

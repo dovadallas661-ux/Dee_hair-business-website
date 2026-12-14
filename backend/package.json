@@ -11,6 +11,8 @@
     "migrate:completion": "node scripts/migrate-completion-features.js",
     "migrate:settings": "node scripts/migrate-business-settings.js",
     "migrate:christmas": "node scripts/migrate-christmas-mode.js",
+    "migrate:admin-sessions": "node scripts/migrate-admin-sessions.js",
+    "migrate:order-idempotency": "node scripts/migrate-order-idempotency.js",
     "test": "node --test --test-force-exit tests/*.test.js"
   },
   "keywords": [],

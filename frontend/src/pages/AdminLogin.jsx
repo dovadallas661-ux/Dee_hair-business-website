@@ -1,12 +1,17 @@
 import { useState } from "react";
 import { Eye, EyeOff, MoveLeft, ShieldCheck } from "lucide-react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import api from "../services/api";
 import "./admin-login.css";
 
 export default function AdminLogin() {
   const navigate = useNavigate();
-  const [error, setError] = useState("");
+  const [searchParams] = useSearchParams();
+  const [error, setError] = useState(() => searchParams.get("session") === "expired"
+    ? "Your administrator session expired after inactivity. Please sign in again."
+    : searchParams.get("logout") === "failed"
+      ? "Your browser signed out, but the server could not confirm session revocation."
+      : "");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 

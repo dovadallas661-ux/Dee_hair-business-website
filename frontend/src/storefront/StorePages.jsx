@@ -8,6 +8,7 @@ import { isStoreFlag, useStorefront } from "./StorefrontContext";
 import { StoreEmptyState } from "./PageSkeletons";
 import CustomerChat from "./CustomerChat";
 import { businessContact } from "./businessContact";
+import SocialLinks from "./SocialLinks";
 import { publicApi } from "../services/api";
 
 const PAGE_SIZE = 12;
@@ -85,13 +86,25 @@ export function CategoryPage() {
 }
 
 export function HomePage() {
-  const { products, categories, loading, error } = useStorefront();
+  const { products, categories, loading, error, settings } = useStorefront();
   const [quickView, setQuickView] = useState(null);
-  const bestFirst = useMemo(() => [...products].sort((a, b) => Number(isStoreFlag(b.is_featured)) - Number(isStoreFlag(a.is_featured))), [products]);
-  const categoryNames = ["Long Hair", "Short Hair", "Curly Hair", "Bouncy Hair"];
-  const categoryCards = categoryNames.map((name) => categories.find((item) => slugify(item.name) === slugify(name) || slugify(item.slug) === slugify(name) || (name === "Bouncy Hair" && ["bouncy", "bouncy-hair"].includes(slugify(item.name || item.slug)))));
+  const bestSellers = useMemo(() => products.filter((product) => isStoreFlag(product.is_featured)), [products]);
+  const visibleCategories = useMemo(
+    () => [...categories].filter((category) => isStoreFlag(category.is_active)).sort((a, b) => Number(a.sort_order) - Number(b.sort_order)),
+    [categories],
+  );
+  const socialSettings = {
+    instagram: settings?.social?.instagram || businessContact.social.instagram,
+    tiktok: settings?.social?.tiktok || businessContact.social.tiktok,
+    facebook: settings?.social?.facebook || businessContact.social.facebook,
+    instagram_enabled: settings?.social?.instagram_enabled,
+    tiktok_enabled: settings?.social?.tiktok_enabled,
+    facebook_enabled: settings?.social?.facebook_enabled,
+  };
+  const whatsappNumber = settings?.contact?.whatsapp || settings?.business?.whatsapp || businessContact.whatsappNumber;
   return <main>
     <section className="hero" aria-labelledby="hero-title">
+      <SocialLinks socials={socialSettings} whatsappNumber={whatsappNumber} className="hero-socials" />
       <div className="hero-art" aria-hidden="true">
         <img src="/image_56ab37a6.jpg" alt="" />
       </div>
@@ -101,22 +114,22 @@ export function HomePage() {
         <p>Statement wigs and premium extensions, selected for effortless volume, fluid movement and a beautifully natural finish.</p>
         <div className="hero-actions">
           <Link className="hero-primary" to="/shop">Shop the collection</Link>
-          <Link className="hero-text-link" to="/category/long-hair">Explore long hair <ArrowRight size={15} /></Link>
+          <Link className="hero-text-link" to={visibleCategories[0] ? `/category/${encodeURIComponent(visibleCategories[0].slug)}` : "/shop"}>
+            {visibleCategories[0] ? `Explore ${visibleCategories[0].name}` : "Explore the collection"} <ArrowRight size={15} />
+          </Link>
         </div>
       </div>
       <div className="hero-edition" aria-hidden="true"><span>01</span><i /><span>NEW EDIT</span></div>
     </section>
     <div className="marquee" aria-label="Dee HairLab"><div className="marquee-track">{Array.from({ length: 6 }, (_, index) => <span key={index}>DEE HAIRLAB <i>✳</i></span>)}</div></div>
-    <section className="category-section content-width" aria-label="Hair categories"><div className="category-grid">{categoryNames.map((name, index) => {
-      const category = categoryCards[index];
-      const slug = category?.slug || slugify(name);
-      return <Link className="category-card" to={`/category/${encodeURIComponent(slug)}`} key={name} aria-label={`Shop ${name}`}><div className="category-image">{category?.image_url && <img src={category.image_url} alt="" loading="lazy" />}</div><span>{name}</span></Link>;
-    })}</div>{!categoryCards.some(Boolean) && <p className="category-empty" role="status">No matching active categories are available yet.</p>}</section>
-    <section className="best-sellers content-width" id="best-sellers"><div className="section-heading"><div><span className="store-eyebrow">THE DEE HAIRLAB EDIT</span><h2>Our Best Sellers</h2><p className="collection-description">Featured products appear first. This catalog does not contain verified sales rankings.</p></div></div>
+    <section className="category-section content-width" aria-label="Hair categories"><div className="category-grid">{visibleCategories.map((category) =>
+      <Link className="category-card" to={`/category/${encodeURIComponent(category.slug)}`} key={category.id} aria-label={`Shop ${category.name}`}><div className="category-image">{category.image_url && <img src={category.image_url} alt="" loading="lazy" />}</div><span>{category.name}</span></Link>,
+    )}</div>{!visibleCategories.length && <p className="category-empty" role="status">No active categories are available yet.</p>}</section>
+    <section className="best-sellers content-width" id="best-sellers"><div className="section-heading"><div><span className="store-eyebrow">THE DEE HAIRLAB EDIT</span><h2>Our Best Sellers</h2><p className="collection-description">Selected by Dee HairLab.</p></div></div>
       {loading ? <div className="product-grid" aria-label="Loading products">{Array.from({ length: 4 }, (_, index) => <div className="product-card product-skeleton" key={index}><div className="product-image" /><div className="skeleton-lines"><i /><i /></div></div>)}</div>
         : error ? <StoreEmptyState title="The collection is unavailable right now" detail="Please check back soon." />
-          : bestFirst.length ? <div className="product-grid">{bestFirst.map((product) => <ProductCard key={product.id} product={product} onQuickView={setQuickView} />)}</div>
-            : <StoreEmptyState title="A beautiful collection is on its way" detail="There are no available products to show just yet." />}
+          : bestSellers.length ? <div className="product-grid">{bestSellers.map((product) => <ProductCard key={product.id} product={product} onQuickView={setQuickView} />)}</div>
+            : <StoreEmptyState title="No best sellers selected" detail="Explore the full collection to discover every available look." />}
       <Link className="outline-link view-all" to="/shop">VIEW ALL PRODUCTS</Link>
       <QuickViewModal product={quickView} onClose={() => setQuickView(null)} />
     </section>
@@ -127,21 +140,81 @@ export function HomePage() {
 
 function ShopLooksSection({ products }) {
   const rail = useRef(null);
+  const section = useRef(null);
+  const videoRefs = useRef([]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [sectionVisible, setSectionVisible] = useState(false);
+  const [failedIds, setFailedIds] = useState([]);
+  const [loadingIds, setLoadingIds] = useState([]);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const videos = products.flatMap((product) => (product.media || [])
     .filter((media) => media.media_type === "video" && media.media_url)
     .map((media) => ({ ...media, product })));
-  const move = (direction) => rail.current?.scrollBy({ left: direction * (rail.current.clientWidth * 0.8), behavior: "smooth" });
-  return <section className="real-looks content-width" aria-labelledby="shop-looks-title">
+  const currentIndex = videos.length ? Math.min(activeIndex, videos.length - 1) : -1;
+  useEffect(() => {
+    if (!section.current || typeof IntersectionObserver === "undefined") return undefined;
+    const observer = new IntersectionObserver(([entry]) => setSectionVisible(entry.isIntersecting), { threshold: 0.05 });
+    observer.observe(section.current);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    videoRefs.current.forEach((video, index) => {
+      if (!video) return;
+      if (sectionVisible && index === currentIndex && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        video.muted = true;
+        const playback = video.play();
+        if (playback?.catch) playback.catch(() => setAutoplayBlocked(true));
+      } else {
+        video.pause();
+      }
+    });
+    return () => videoRefs.current.forEach((video) => video?.pause());
+  }, [currentIndex, sectionVisible, videos.length]);
+  const move = (direction) => {
+    const next = Math.max(0, Math.min(videos.length - 1, currentIndex + direction));
+    setActiveIndex(next);
+    rail.current?.children[next]?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" });
+  };
+  const handleScroll = () => {
+    if (!rail.current || !videos.length) return;
+    const cards = Array.from(rail.current.children);
+    const center = rail.current.getBoundingClientRect().left + rail.current.clientWidth / 2;
+    const nearest = cards.reduce((best, card, index) => {
+      const rect = card.getBoundingClientRect();
+      return Math.abs(rect.left + rect.width / 2 - center) < best.distance
+        ? { index, distance: Math.abs(rect.left + rect.width / 2 - center) }
+        : best;
+    }, { index: currentIndex, distance: Number.POSITIVE_INFINITY });
+    setActiveIndex(nearest.index);
+  };
+  return <section ref={section} className="real-looks content-width" aria-labelledby="shop-looks-title">
     <div className="section-heading"><div><span className="store-eyebrow">REAL HAIR, REAL STYLE</span><h2 id="shop-looks-title">Real Shop Looks</h2><p className="collection-description">See the collection in motion.</p></div>
-      {videos.length > 1 && <div className="carousel-controls"><button type="button" onClick={() => move(-1)} aria-label="Previous videos"><ArrowLeft /></button><button type="button" onClick={() => move(1)} aria-label="Next videos"><ArrowRight /></button></div>}
+      {videos.length > 1 && <div className="carousel-controls"><button type="button" onClick={() => move(-1)} aria-label="Previous videos" disabled={currentIndex <= 0}><ArrowLeft /></button><button type="button" onClick={() => move(1)} aria-label="Next videos" disabled={currentIndex >= videos.length - 1}><ArrowRight /></button></div>}
     </div>
-    {videos.length ? <div className="look-track" ref={rail}>{videos.map((item) => <article className="look-card" key={item.id}><video controls preload="none" playsInline poster={item.thumbnail_url || undefined}><source src={item.media_url} type={item.mime_type || undefined} />Video playback is not supported by this browser.</video><Link to={`/product/${encodeURIComponent(item.product.slug)}`}>{item.product.name}</Link></article>)}</div>
+    {videos.length ? <div className="look-track" ref={rail} onScroll={handleScroll}>{videos.map((item, index) => <article className={`look-card${index === currentIndex ? " is-active" : ""}`} key={item.id}>
+      <video ref={(node) => { videoRefs.current[index] = node; }} controls muted playsInline preload={index === currentIndex ? "metadata" : "none"} aria-label={`${item.product.name} video`}
+        onLoadStart={() => setLoadingIds((current) => [...new Set([...current, item.id])])}
+        onCanPlay={() => setLoadingIds((current) => current.filter((id) => id !== item.id))}
+        onError={() => { setLoadingIds((current) => current.filter((id) => id !== item.id)); setFailedIds((current) => [...new Set([...current, item.id])]); }}
+        onPlay={() => { setActiveIndex(index); setAutoplayBlocked(false); }}>
+        <source src={item.media_url} type={item.mime_type || undefined} />Video playback is not supported by this browser.
+      </video>
+      {loadingIds.includes(item.id) && <p className="video-loading" role="status">Loading video…</p>}
+      {failedIds.includes(item.id) && <p className="video-error" role="alert">This video could not be loaded.</p>}
+      {autoplayBlocked && index === currentIndex && !failedIds.includes(item.id) && <p className="video-loading">Select play to watch.</p>}
+      <Link to={`/product/${encodeURIComponent(item.product.slug)}`}>{item.product.name}</Link>
+    </article>)}</div>
       : <div className="looks-empty"><span className="look-play" aria-hidden="true">▶</span><p>Product videos will appear here when they are added to the catalog.</p></div>}
   </section>;
 }
 
 function TestimonialsSection() {
   return <section className="testimonials content-width" aria-labelledby="testimonials-title"><span className="store-eyebrow">THE DEE HAIRLAB EXPERIENCE</span><h2 id="testimonials-title">Customer Reviews</h2><div className="testimonial-frame"><span className="testimonial-ornament">“</span><p>Approved product reviews are shown on their individual product pages.</p><span className="testimonial-line" /></div><Link className="outline-link" to="/shop">Explore products and submit a review</Link></section>;
+}
+
+function ReviewStars({ rating }) {
+  const value = Math.max(0, Math.min(5, Number(rating) || 0));
+  return <span className="review-stars" role="img" aria-label={`${value} out of 5 stars`}>{Array.from({ length: 5 }, (_, index) => <span key={index} aria-hidden="true">{index < value ? "★" : "☆"}</span>)}</span>;
 }
 
 export function ProductPage() {
@@ -154,11 +227,19 @@ export function ProductPage() {
   const [canAddOptions, setCanAddOptions] = useState(false);
   const [reviewForm, setReviewForm] = useState({ reviewer_name: "", reviewer_email: "", rating: "5", content: "", order_number: "" });
   const [reviews, setReviews] = useState([]);
+  const [reviewLoadError, setReviewLoadError] = useState("");
   const [reviewMessage, setReviewMessage] = useState("");
   useEffect(() => {
     if (!product?.id) return;
     let live = true;
-    publicApi.get(`/api/reviews/product/${product.id}`).then((response) => { if (live) setReviews(response.data?.data || []); }).catch(() => { });
+    publicApi.get(`/api/reviews/product/${product.id}`).then((response) => {
+      if (live) {
+        setReviews(response.data?.data || []);
+        setReviewLoadError("");
+      }
+    }).catch(() => {
+      if (live) setReviewLoadError("Approved reviews could not be loaded. Please try again later.");
+    });
     return () => { live = false; };
   }, [product?.id]);
   const submitReview = async (event) => {
@@ -193,7 +274,26 @@ export function ProductPage() {
       <p className="delivery-note">Delivery and payment information will be provided by Dee HairLab.</p>
     </div>
     <div className="detail-description-block"><h2>Product details</h2><p>{product.description || "No additional product details are available."}</p><h3>Available specifications</h3><p>Only catalog fields are shown. Length, texture, and colour are not currently recorded as structured product details.</p></div>
-    <section className="product-reviews"><div className="section-heading"><div><span className="store-eyebrow">CUSTOMER REVIEWS</span><h2>Approved reviews</h2></div></div>{reviews.length ? reviews.map((review) => <article key={review.id}><strong>{review.reviewer_name}</strong>{review.is_verified_purchase === 1 && <span> · Verified purchase</span>}<p>{review.rating}/5 · {review.content}</p></article>) : <p className="collection-description">No approved reviews are available yet.</p>}<form className="review-form" onSubmit={submitReview}><h3>Submit a review</h3><label>Name<input value={reviewForm.reviewer_name} onChange={(event) => setReviewForm({ ...reviewForm, reviewer_name: event.target.value })} required /></label><label>Email<input type="email" value={reviewForm.reviewer_email} onChange={(event) => setReviewForm({ ...reviewForm, reviewer_email: event.target.value })} required /></label><label>Rating<select value={reviewForm.rating} onChange={(event) => setReviewForm({ ...reviewForm, rating: event.target.value })}>{[5,4,3,2,1].map((rating) => <option key={rating} value={rating}>{rating} / 5</option>)}</select></label><label>Review<textarea maxLength={3000} value={reviewForm.content} onChange={(event) => setReviewForm({ ...reviewForm, content: event.target.value })} required /></label><label>Order reference (optional)<input value={reviewForm.order_number} onChange={(event) => setReviewForm({ ...reviewForm, order_number: event.target.value })} placeholder="Use only if you purchased this product" /></label>{reviewMessage && <p role="status">{reviewMessage}</p>}<button className="outline-link" type="submit">Submit for approval</button></form></section>
+    <section className="product-reviews" aria-labelledby="product-reviews-title">
+      <div className="section-heading"><div><span className="store-eyebrow">CUSTOMER REVIEWS</span><h2 id="product-reviews-title">Approved reviews</h2></div></div>
+      {reviewLoadError ? <p className="review-feedback" role="alert">{reviewLoadError}</p>
+        : reviews.length ? <div className="review-list">{reviews.map((review) => <article className="review-card" key={review.id}>
+          <div className="review-card-heading"><strong>{review.reviewer_name}</strong>{review.is_verified_purchase === 1 && <span className="review-verified">Verified purchase</span>}</div>
+          <ReviewStars rating={review.rating} />
+          <p>{review.content}</p>
+        </article>)}</div>
+          : <p className="review-empty">No approved reviews are available yet.</p>}
+      <form className="review-form" onSubmit={submitReview}>
+        <div><span className="store-eyebrow">SHARE YOUR EXPERIENCE</span><h3>Submit a review</h3><p>Your review will appear after it has been approved.</p></div>
+        <label>Name<input value={reviewForm.reviewer_name} onChange={(event) => setReviewForm({ ...reviewForm, reviewer_name: event.target.value })} required /></label>
+        <label>Email<input type="email" value={reviewForm.reviewer_email} onChange={(event) => setReviewForm({ ...reviewForm, reviewer_email: event.target.value })} required /></label>
+        <label>Rating<select value={reviewForm.rating} onChange={(event) => setReviewForm({ ...reviewForm, rating: event.target.value })}>{[5,4,3,2,1].map((rating) => <option key={rating} value={rating}>{rating} / 5</option>)}</select></label>
+        <label className="review-content-field">Review<textarea maxLength={3000} value={reviewForm.content} onChange={(event) => setReviewForm({ ...reviewForm, content: event.target.value })} required /></label>
+        <label className="review-content-field">Order reference (optional)<input value={reviewForm.order_number} onChange={(event) => setReviewForm({ ...reviewForm, order_number: event.target.value })} placeholder="Use only if you purchased this product" /></label>
+        {reviewMessage && <p className="review-feedback" role="status">{reviewMessage}</p>}
+        <button className="outline-link" type="submit">Submit for approval</button>
+      </form>
+    </section>
     <section className="related-products"><div className="section-heading"><div><span className="store-eyebrow">MORE TO EXPLORE</span><h2>Related products</h2></div></div><ProductCollection products={products.filter((item) => item.id !== product.id && item.category_id && item.category_id === product.category_id)} title="Related products" /></section>
   </main>;
 }

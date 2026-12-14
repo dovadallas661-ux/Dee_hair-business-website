@@ -9,6 +9,8 @@ router.post(
     authenticate,
     productImageController.addMedia
 );
+router.patch("/:productId/order", authenticate, productImageController.reorder);
+router.put("/:id", authenticate, productImageController.updateMedia);
 router.delete("/:id", authenticate, productImageController.deleteMedia);
 
 module.exports = router;
