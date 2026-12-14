@@ -1,7 +1,9 @@
 const bcrypt = require("bcryptjs");
+const { randomUUID } = require("node:crypto");
 const jwt = require("jsonwebtoken");
 
 const Admin = require("../models/adminModel");
+const AdminSession = require("../models/adminSessionModel");
 
 const authController = {
     async register(req, res) {
@@ -85,10 +87,14 @@ const authController = {
                 return res.status(500).json({ success: false, message: "Login failed" });
             }
 
+            const sessionId = randomUUID();
+            const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+            await AdminSession.create(sessionId, admin.id, expiresAt);
             const token = jwt.sign(
                 {
                     id: admin.id,
-                    role: admin.role
+                    role: admin.role,
+                    sid: sessionId,
                 },
                 process.env.JWT_SECRET,
                 {
@@ -113,7 +119,20 @@ const authController = {
                 message: "Login failed"
             });
         }
-    }
+    },
+
+    async session(req, res) {
+        return res.status(200).json({ success: true, data: req.admin });
+    },
+
+    async logout(req, res) {
+        try {
+            await AdminSession.revoke(req.admin.sessionId);
+            return res.status(200).json({ success: true, message: "Session ended." });
+        } catch (_error) {
+            return res.status(500).json({ success: false, message: "The administrator session could not be revoked." });
+        }
+    },
 };
 
 module.exports = authController;
